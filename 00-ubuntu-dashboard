@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Ubuntu Server SSH MOTD Dashboard
+# Displays system, network, resource, service, and process information.
+
+set +e
+
+GREEN='\033[1;32m'
+CYAN='\033[1;36m'
+ORANGE='\033[38;5;208m'
+WHITE='\033[1;37m'
+RED='\033[1;31m'
+RESET='\033[0m'
+
+OS_PRETTY=$(. /etc/os-release 2>/dev/null; printf '%s' "${PRETTY_NAME:-Ubuntu}")
+KERNEL=$(uname -r 2>/dev/null)
+ARCH=$(uname -m 2>/dev/null)
+HOST=$(hostname 2>/dev/null)
+DATE=$(date '+%d %B %Y' 2>/dev/null)
+TIME=$(date '+%H:%M:%S %Z' 2>/dev/null)
+UPTIME=$(uptime -p 2>/dev/null)
+
+# SSH_CONNECTION format: client_ip client_port server_ip server_port
+SSH_IP="${SSH_CONNECTION%% *}"
+[ -n "$SSH_IP" ] || SSH_IP="Local / Non-SSH"
+
+# List every IPv4 address on globally scoped interfaces, one per line.
+LOCAL_IPS=$(ip -o -4 addr show scope global 2>/dev/null |
+    awk '{gsub(/\/[0-9]+$/, "", $4); print $2 " : " $4}')
+
+GATEWAY=$(ip route 2>/dev/null | awk '/default/ {print $3; exit}')
+INTERFACE=$(ip route 2>/dev/null | awk '/default/ {print $5; exit}')
+
+# Public IP and approximate GeoIP lookup are optional external requests.
+PUBLIC_IP="Unavailable"
+LOCATION="Unknown"
+
+if command -v curl >/dev/null 2>&1; then
+    PUBLIC_IP=$(curl -4 -fsS --connect-timeout 2 --max-time 3 \
+        https://api.ipify.org 2>/dev/null)
+    [ -n "$PUBLIC_IP" ] || PUBLIC_IP="Unavailable"
+
+    if [ "$PUBLIC_IP" != "Unavailable" ] && command -v python3 >/dev/null 2>&1; then
+        LOCATION=$(curl -fsS --connect-timeout 2 --max-time 3 \
+            "https://ipapi.co/${PUBLIC_IP}/json/" 2>/dev/null |
+            python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    parts = [d.get("city"), d.get("region"), d.get("country_name")]
+    print(", ".join(x for x in parts if x) or "Unknown")
+except Exception:
+    print("Unknown")
+' 2>/dev/null)
+        [ -n "$LOCATION" ] || LOCATION="Unknown"
+    fi
+fi
+
+CPU=$(top -bn1 2>/dev/null | awk '
+/Cpu\(s\)/ {
+    for (i=1; i<=NF; i++) {
+        if ($i ~ /^id,?$/ && (i+1)<=NF) {
+            idle=$(i-1)
+            gsub(/,/, "", idle)
+            printf "%.1f%% used", 100-idle
+            found=1
+            exit
+        }
+    }
+}
+END { if (!found) print "Unavailable" }')
+RAM=$(free -h 2>/dev/null | awk '/^Mem:/ {print $3 " / " $2}')
+DISK=$(df -h / 2>/dev/null | awk 'NR==2 {print $3 " / " $2 " (" $5 ")"}')
+
+printf '\n'
+printf "${ORANGE}"
+printf '             .-/+oossssoo+/-.\n'
+printf '         `:+ssssssssssssssssss+:\n'
+printf '       -+ssssssssssssssssssyyssss+-\n'
+printf '     .ossssssssssssssssssdMMMNysssso.\n'
+printf '    /ssssssssssshdmmNNmmyNMMMMhssssss/\n'
+printf '   +ssssssssshmydMMMMMMMNddddyssssssss+\n'
+printf '  /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/\n'
+printf ' .ssssssssdMMMNhsssssssssshNMMMdssssssss.\n'
+printf ' +sssshhhyNMMNyssssssssssssyNMMMysssssss+\n'
+printf ' ossyNMMMNyMMhsssssssssssssshmmmhssssssso\n'
+printf ' +sssshhhyNMMNyssssssssssssyNMMMysssssss+\n'
+printf ' .ssssssssdMMMNhsssssssssshNMMMdssssssss.\n'
+printf '  /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/\n'
+printf '   +sssssssssdmydMMMMMMMMddddyssssssss+\n'
+printf '    /ssssssssssshdmNNNNmyNMMMMhssssss/\n'
+printf '     .ossssssssssssssssssdMMMNysssso.\n'
+printf '       -+sssssssssssssssssyyyssss+-\n'
+printf '         `:+ssssssssssssssssss+:\n'
+printf '             .-/+oossssoo+/-.'
+printf "${RESET}\n\n"
+
+printf "${GREEN}==================================================\n"
+printf "             UBUNTU SERVER ACCESS TERMINAL\n"
+printf "==================================================\n"
+printf "${CYAN}          SELAMAT DATANG KEMBALI DANI${RESET}\n"
+printf "${GREEN}--------------------------------------------------\n"
+
+printf "${WHITE}[ SYSTEM INFORMATION ]${RESET}\n"
+printf "${GREEN}OS VERSION :${RESET} %s\n" "$OS_PRETTY"
+printf "${GREEN}KERNEL     :${RESET} %s\n" "$KERNEL"
+printf "${GREEN}ARCH       :${RESET} %s\n" "$ARCH"
+printf "${GREEN}HOSTNAME   :${RESET} %s\n" "$HOST"
+printf "${GREEN}UPTIME     :${RESET} %s\n" "${UPTIME:-Unavailable}"
+
+printf '\n'
+printf "${WHITE}[ NETWORK CONNECTION ]${RESET}\n"
+printf "${GREEN}SSH CLIENT :${RESET} %s\n" "$SSH_IP"
+printf "${GREEN}LOCAL IP   :${RESET}\n"
+if [ -n "$LOCAL_IPS" ]; then
+    while IFS= read -r entry; do
+        [ -n "$entry" ] && printf "             ${CYAN}%s${RESET}\n" "$entry"
+    done <<< "$LOCAL_IPS"
+else
+    printf "             ${RED}No local IPv4 address detected${RESET}\n"
+fi
+printf "${GREEN}PUBLIC IP  :${RESET} %s\n" "$PUBLIC_IP"
+printf "${GREEN}GATEWAY    :${RESET} %s\n" "${GATEWAY:-Unavailable}"
+printf "${GREEN}INTERFACE  :${RESET} %s\n" "${INTERFACE:-Unavailable}"
+printf "${GREEN}LOCATION   :${RESET} %s\n" "$LOCATION"
+
+printf '\n'
+printf "${WHITE}[ SERVER MONITORING ]${RESET}\n"
+printf "${GREEN}DATE       :${RESET} %s\n" "$DATE"
+printf "${GREEN}TIME       :${RESET} %s\n" "$TIME"
+printf "${GREEN}CPU USAGE  :${RESET} %s\n" "${CPU:-Unavailable}"
+printf "${GREEN}RAM USAGE  :${RESET} %s\n" "${RAM:-Unavailable}"
+printf "${GREEN}DISK USAGE :${RESET} %s\n" "${DISK:-Unavailable}"
+
+printf '\n'
+printf "${WHITE}[ ACTIVE SYSTEM SERVICES ]${RESET}\n"
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl list-units --type=service --state=running \
+        --no-legend --no-pager 2>/dev/null |
+        head -n 10 |
+        awk '{printf "\033[1;32m[+] \033[0m%s\n", $1}'
+else
+    printf 'systemctl unavailable\n'
+fi
+
+printf '\n'
+printf "${WHITE}[ TOP RUNNING PROCESSES ]${RESET}\n"
+ps -eo comm,%cpu,%mem --sort=-%cpu --no-headers 2>/dev/null |
+    head -n 5 |
+    awk '{printf "\033[1;36m[+] \033[0m%-20s CPU:%-6s MEM:%s\n", $1, $2 "%", $3 "%"}'
+
+printf '\n'
+printf "${ORANGE}==================================================\n"
+printf "             UBUNTU SYSTEM ONLINE\n"
+printf "==================================================${RESET}\n\n"
