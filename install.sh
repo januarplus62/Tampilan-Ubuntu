@@ -7,7 +7,7 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-SOURCE="${SCRIPT_DIR}/scripts/00-ubuntu-dashboard"
+SOURCE="${SCRIPT_DIR}/00-ubuntu-dashboard"
 DEST="/etc/update-motd.d/00-ubuntu-dashboard"
 BACKUP_DIR="/root/ubuntu-motd-backup-$(date +%Y%m%d-%H%M%S)"
 
