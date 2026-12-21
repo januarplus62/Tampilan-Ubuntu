@@ -179,8 +179,7 @@ ubuntu-server-ssh-dashboard/
 ├── README.md
 ├── install.sh
 ├── uninstall.sh
-└── scripts/
-    └── 00-ubuntu-dashboard
+└── 00-ubuntu-dashboard
 ```
 
 ## License
