@@ -183,4 +183,4 @@ ubuntu-server-ssh-dashboard/
 ```
 
 ## License
-
+[LICENSE](https://github.com/januarplus62/Tampilan-Ubuntu/tree/main?tab=GPL-3.0-1-ov-file#GPL-3.0-1-ov-file)
