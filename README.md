@@ -184,4 +184,3 @@ ubuntu-server-ssh-dashboard/
 
 ## License
 
-Choose a license before publishing (for example, MIT) and add a `LICENSE` file if you want others to reuse, modify, and redistribute this project.
